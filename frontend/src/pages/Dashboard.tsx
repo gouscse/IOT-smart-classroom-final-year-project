@@ -241,10 +241,24 @@ export const Dashboard: React.FC = () => {
 
           {/* ESP32 Status Badge */}
           <Badge
-            variant={connection.esp32 === 'connected' ? 'success' : 'error'}
+            variant={
+              isSimulation
+                ? connection.esp32_details?.state === 'connected'
+                  ? 'success'
+                  : connection.esp32 === 'disconnected'
+                  ? 'error'
+                  : 'info'
+                : connection.esp32 === 'connected'
+                ? 'success'
+                : 'error'
+            }
             size="md"
           >
-            ESP32: {connection.esp32 === 'connected' ? 'Connected' : 'Offline'}
+            {isSimulation && connection.esp32_details?.state !== 'connected'
+              ? connection.esp32 === 'disconnected'
+                ? 'ESP32: Offline (Sim)'
+                : 'ESP32: Simulated'
+              : `ESP32: ${connection.esp32 === 'connected' ? 'Connected' : 'Offline'}`}
           </Badge>
 
           {/* Backend Status Badge */}
@@ -434,7 +448,11 @@ export const Dashboard: React.FC = () => {
           </div>
           <p className="mt-2 text-[11px] text-muted truncate">
             {metrics.fans_on > 0
-              ? `${metrics.fans_on * 75} W fan load active`
+              ? `${Math.round(
+                  (per_row.row1?.fan ? settings?.fan1_w ?? 75 : 0) +
+                    (per_row.row2?.fan ? settings?.fan2_w ?? 75 : 0) +
+                    (per_row.row3?.fan ? settings?.fan3_w ?? 75 : 0)
+                )} W fan load active`
               : 'All ceiling fans idle'}
           </p>
         </Card>

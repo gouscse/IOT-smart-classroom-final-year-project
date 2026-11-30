@@ -336,7 +336,7 @@ export const SystemStatus: React.FC = () => {
             </div>
             <div className="flex justify-between">
               <span>Core Entities:</span>
-              <span className="font-mono text-content">8 relational tables</span>
+              <span className="font-mono text-content">9 relational tables</span>
             </div>
             <div className="flex justify-between">
               <span>Query Latency:</span>
@@ -610,7 +610,7 @@ export const SystemStatus: React.FC = () => {
                 ESP32 Hardware Pinout & Wiring Specifications
               </h2>
               <p className="text-xs text-muted mt-0.5">
-                Exhaustive mapping of all 11 frozen GPIO allocations, electrical signal levels, and functional roles
+                All 11 allocated GPIOs across PIR, DHT22, LDR (ADC1), HW-316 4-ch relay (IN1–IN3 fans; IN4 spare, 12V isolated on COM/NO), and LED 1–3
               </p>
             </div>
             <Badge variant="neutral" size="sm">

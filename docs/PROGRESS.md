@@ -871,4 +871,22 @@
   - `npm.cmd --prefix frontend run build`: **0 errors** in 2.09s (`tsc -b && vite build`).
   - Hardware board execution tests remain pending physical ESP32 flashing and sensor bench testing.
 
+## Prompt 36 — Final Hardware & Software Alignment Verification (done 2026-11-30)
+
+- **Physical Hardware Verification & Firmware Refinement (`esp32/example_firmware.ino`)**:
+  - Audited firmware against the project slides (`IoT_Smart_Classroom_Final_Year_Project_(1).pptx`, Slides 7–19) and bench hardware: ESP32 DevKit V1, 3 × HC-SR501 PIR (`GPIO 13, 27, 14`), DHT22 (`GPIO 4`), LDR + 10 kΩ divider (`GPIO 34`, input-only `ADC1_CH6`), HW-316 4-channel 5V relay module (`IN1..IN3` on `GPIO 25, 26, 33` active-LOW; `IN4` kept spare), external 12V DC supply isolated on relay `COM`/`NO` contacts for 3 × 12V DC fans, 5V relay supply + common GND, and 3 × LED outputs (`GPIO 17, 18, 19`).
+  - Replaced silent `constrain()` clamping in LDR sampling with explicit `0..4095` bounds validation (`bool ldrValid`) and `nullptr` reporting when invalid, preventing uninitialized/invalid LDR readings from being coerced to `0` (`dark`).
+  - Added compile-time `static_assert(LDR_PIN == 34)` guard verifying input-only ADC1 assignment.
+- **Dashboard & Status UI Parity**:
+  - Updated `Dashboard.tsx`, `Sidebar.tsx`, and `Settings.tsx` so simulated ESP32 links are clearly labeled `Simulated` / `ESP32: Simulated` (instead of green `Connected`), matching `Sensors.tsx` and distinguishing real hardware from simulation.
+  - Updated `DeviceControl.tsx`, `Sensors.tsx`, `EnergyAnalytics.tsx`, and `SystemStatus.tsx` actuator labels/wattages (`Row N Actuators`, `12V Fan Relay (INn) & LED n Output`, dynamic configured wattages, `9 relational tables`, and explicit HW-316 Ch 4 spare note).
+- **Documentation & Diagram Alignment**:
+  - Updated legacy `6-Channel Relay` / `230V AC` diagram & BOM references in `docs/esp32-setup.md`, `docs/FINAL_PROJECT_REPORT.md`, and `README.md` to reflect the physical 4-channel HW-316 relay (`IN1..IN3` for 12V DC fans, `IN4` spare), external 12V + 5V supplies, and 3 × LEDs on `GPIO 17, 18, 19`.
+- **Verification**:
+  - `python.exe -m pytest -v` (isolated `pytest_temp.db`): **91 of 91 tests passed** in 13.12s (added duplicate v1 telemetry event idempotency, missing/null LDR safe default, and all 6 independent actuator control tests in `backend/tests/test_hardware_sync_fixes.py`).
+  - `npm.cmd --prefix frontend run lint`: **0 warnings, 0 errors** (64 files).
+  - `npm.cmd --prefix frontend run build`: **0 errors** in 10.38s (`tsc -b && vite build`).
+  - `arduino-cli.exe compile --fqbn esp32:esp32:esp32` compiled `example_firmware.ino` and libraries (`WiFi`, `HTTPClient`, `ArduinoJson 7.4.3`, `DHT sensor library 1.4.7`, `Adafruit Unified Sensor 1.1.15`) cleanly up to link stage, where host Application Control / `CreateProcess` blocked spawning `collect2.exe`; physical Arduino IDE compile/flash and bench tests remain for the hardware unit.
+
+
 

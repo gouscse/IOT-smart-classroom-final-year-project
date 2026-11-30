@@ -572,8 +572,8 @@ export const DeviceControl: React.FC = () => {
                   ? 'border-primary/40 bg-card shadow-sm'
                   : 'border-line bg-card'
               )}
-              title={`Row ${r} Relays`}
-              description={`Ceiling Fan & Light Actuators · Zone ${r}`}
+              title={`Row ${r} Actuators`}
+              description={`12V Fan Relay (IN${r}) & LED ${r} Output · Zone ${r}`}
               headerAction={
                 <Badge
                   variant={hasMotion ? 'success' : isRowActive ? 'info' : 'neutral'}

@@ -413,7 +413,7 @@ CORS_ORIGINS="http://localhost:5173,http://127.0.0.1:5173"
 - 3 × **HC-SR501** (or AM312) Passive Infrared (PIR) Motion Sensors
 - 1 × **DHT22** (AM2302) Temperature and Relative Humidity Sensor
 - 1 × **LDR Photoresistor** with 10kΩ pull-down resistor (Voltage divider to `ADC1_CH6` / GPIO 34)
-- 1 × **6-Channel 5V Relay Module** (Optocoupler-isolated, active LOW or active HIGH)
-- 3 × **220V AC Ceiling Fans** (or 12V DC cooling fans for tabletop bench testing)
-- 3 × **220V AC LED Tube Lights** (or 12V LED light bars for tabletop bench testing)
-- 1 × **5V / 2A External DC Power Supply** (Dedicated power for relay coils to protect ESP32 3.3V rail)
+- 1 × **HW-316 4-Channel 5V Relay Module** (`IN1`–`IN3` drive Fans 1–3 with active-LOW logic; `IN4` kept spare)
+- 3 × **12V DC Cooling Fans** (powered via external 12V DC supply switched across relay `COM`/`NO` dry contacts)
+- 3 × **LED Outputs / Luminaires** (driven directly from `GPIO 17, 18, 19`)
+- 1 × **External 12V DC Supply (fans) + 5V Relay Supply** (common GND with ESP32; never connect 12V to GPIO pins)

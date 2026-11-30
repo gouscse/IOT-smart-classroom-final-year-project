@@ -601,12 +601,22 @@ export const Settings: React.FC = () => {
               <span className="text-muted">ESP32 Hardware:</span>
               <Badge
                 variant={
-                  dashboardData?.connection.esp32 === 'connected' ? 'success' : 'neutral'
+                  dashboardData?.connection.esp32_details?.state === 'connected' ||
+                  (dashboardData?.connection.data_source === 'hardware' &&
+                    dashboardData?.connection.esp32 === 'connected')
+                    ? 'success'
+                    : form.data_source === 'simulation'
+                    ? 'info'
+                    : 'neutral'
                 }
                 size="sm"
               >
-                {dashboardData?.connection.esp32 === 'connected'
+                {dashboardData?.connection.esp32_details?.state === 'connected' ||
+                (dashboardData?.connection.data_source === 'hardware' &&
+                  dashboardData?.connection.esp32 === 'connected')
                   ? 'Connected'
+                  : form.data_source === 'simulation'
+                  ? 'Simulated'
                   : 'Awaiting Stream'}
               </Badge>
             </div>

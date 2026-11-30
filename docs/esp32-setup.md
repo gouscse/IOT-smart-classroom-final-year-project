@@ -12,19 +12,19 @@ Comprehensive hardware wiring, circuit schematics, microcontroller flashing proc
 The physical classroom implementation uses an **ESP32-WROOM-32** microcontroller as the edge edge-computing and telemetry gateway. The microcontroller gathers environmental telemetry, detects real-time row occupancy via infrared motion sensing, executes local autonomous actuation rules, and streams structured JSON telemetry over Wi-Fi to the FastAPI server every 2.0 seconds.
 
 ```
-       +-------------------------------------------------------------+
-       |               5V 2A External Power Supply                   |
-       +--------------------+-------------------+--------------------+
-                            |                   |
-                            | (5V Relay Coils)  | (5V to ESP32 Vin)
-                            v                   v
-+------------------+   +----------+       +-----------+       +------------------+
-| 3x PIR Sensors   |-->|  ESP32   |------>| 6-Channel |------>| 3x Ceiling Fans  |
-| (Rows 1, 2, 3)   |   | WROOM-32 | GPIO  | Relay     | AC    | (75W each)       |
-+------------------+   |          |       | Module    | Mains +------------------+
-| DHT22 & LDR      |-->|          |       | (Opto-    |------>| 3x Ceiling Lights|
-| (Climate/Light)  |   |          |       | isolated) |       | (18W each)       |
-+------------------+   +-----+----+       +-----------+       +------------------+
+   +------------------------+        +---------------------------+
+   | External 5V DC Supply  |        | External 12V DC Supply    |
+   | (HW-316 Relay Coils)   |        | (Fans ONLY via COM/NO)    |
+   +-----------+------------+        +-------------+-------------+
+               | (Common GND + 5V)                 | (Switched 12V)
+               v                                   v
++------------------+   +----------+       +-----------------+       +------------------+
+| 3x HC-SR501 PIR  |-->| ESP32    |GPIO   | HW-316 4-Ch     |------>| 3x 12V DC Fans   |
+| (GPIO 13,27,14)  |   | DevKit   |25,26, | 5V Relay Module |       | (IN1-IN3; IN4    |
++------------------+   | V1 (USB) |33     | (IN4 Spare)     |       |  kept spare)     |
+| DHT22 (GPIO 4)   |-->|          |       +-----------------+       +------------------+
+| LDR+10k (GPIO 34)|   |          |GPIO 17, 18, 19 (Active HIGH) -> | 3x LED Outputs   |
++------------------+   +-----+----+                                 +------------------+
                              |
                      Wi-Fi (HTTP REST)
                              v
@@ -40,14 +40,14 @@ The physical classroom implementation uses an **ESP32-WROOM-32** microcontroller
 
 | # | Component | Model / Part No. | Quantity | Purpose | Operating Voltage |
 |---|---|---|---|---|---|
-| 1 | Microcontroller | ESP32-WROOM-32 (30-pin DevKit V1) | 1 | Edge MCU & Wi-Fi Gateway | 3.3V Logic (5V Vin) |
-| 2 | Motion Sensors | HC-SR501 / AM312 PIR Sensor | 3 | Row 1, 2, 3 Occupancy Detection | 3.3V – 5V (3.3V Output) |
+| 1 | Microcontroller | ESP32 DevKit V1 (38-pin ESP-WROOM-32) | 1 | Edge MCU & Wi-Fi Gateway (USB powered) | 3.3V Logic (USB 5V) |
+| 2 | Motion Sensors | HC-SR501 PIR Sensor | 3 | Row 1, 2, 3 Occupancy Detection | 5V Supply (3.3V OUT) |
 | 3 | Climate Sensor | DHT22 (AM2302) | 1 | Classroom Temp (-40..80°C) & Humidity (0..100%) | 3.3V – 5.5V |
-| 4 | Ambient Light Sensor | GL5528 Photoresistor (LDR) | 1 | Ambient Daylight Measurement (ADC1) | 3.3V (with 10kΩ divider) |
-| 5 | Fixed Resistor | 10 kΩ Metal Film (1/4 Watt) | 1 | LDR Pull-down Voltage Divider | N/A |
-| 6 | Relay Module | 6-Channel or 8-Channel 5V Relay with Optocoupler | 1 | 230V AC Actuation (Fans & Lights) | 5V Coil, 3.3V Logic Trigger |
-| 7 | Power Supply | 5V 2.0A DC Adapter / Step-down Buck Converter | 1 | Clean DC Power for Relays & ESP32 | 100–240V AC to 5V DC |
-| 8 | Interconnects | Breadboard, Terminal Blocks, Jumper Wires (M-M, M-F) | 1 set | Prototyping & Connections | N/A |
+| 4 | Ambient Light Sensor | Photoresistor (LDR) + 10 kΩ Resistor | 1 | Ambient Daylight Voltage Divider (ADC1) | 3.3V (GPIO 34) |
+| 5 | Relay Module | HW-316 4-Channel 5V Relay Module | 1 | 3 channels switch 12V DC Fans (`IN1`–`IN3`), `IN4` spare | 5V Coil, Active-LOW |
+| 6 | Fans & Lighting | 3 × 12V DC Cooling Fans + 3 × LEDs | 3 + 3 | Row ventilation via relays; LEDs on GPIO 17/18/19 | 12V DC Fans; 3.3V LEDs |
+| 7 | Power Supplies | External 12V DC Supply + 5V Relay Supply | 1 each | 12V exclusively for fan contacts; 5V for HW-316 | Common GND as required |
+| 8 | Interconnects | Breadboard power distribution & jumper wires | 1 set | Signal & DC power routing | Never put 12V on GPIO |
 
 ---
 
@@ -93,13 +93,11 @@ Because the photoresistor (LDR) changes its electrical resistance based on ambie
 1. **ADC1 vs ADC2 Selection**:
    - `GPIO 34` belongs to **ADC1** (`ADC1_CH6`).
    - *Why this matters*: On the ESP32, ADC2 cannot be used simultaneously with the Wi-Fi transceiver because the Wi-Fi driver claims the ADC2 SAR controller. By strictly assigning the LDR to ADC1 (GPIO 34), analog light sampling never crashes or halts Wi-Fi communication.
-2. **Optocoupler Isolation & Relay Powering**:
-   - Multi-channel relay modules require 70–90 mA per energized coil. Six relays energized concurrently consume ~500 mA.
-   - **DO NOT** power the relay VCC pin from the ESP32 3.3V rail. This causes brownout resets (`Brownout detector was triggered`).
-   - Remove the `JD-VCC` jumper on the relay board:
-     - Connect `JD-VCC` to the external **+5V 2A supply**.
-     - Connect `VCC` to the ESP32 **+3.3V** rail (for optocoupler LEDs).
-     - Connect ESP32 Ground and External 5V Ground together (**Common Ground**).
+2. **HW-316 Relay Powering, 12V Fan Isolation & Spare Channel**:
+   - The HW-316 4-channel 5V relay module uses **3 channels (`IN1` = GPIO 25, `IN2` = GPIO 26, `IN3` = GPIO 33)** for the 3 × 12V DC fans; **Channel 4 (`IN4`) remains spare/available**.
+   - **NEVER** connect the external **12V DC supply** directly to any ESP32 GPIO or 3.3V/5V logic rail. Route the 12V fan circuit **exclusively** through the relay module's isolated `COM` / `NO` dry screw terminals.
+   - Power the HW-316 relay coils from a clean 5V supply (`VCC` / `JD-VCC`) and share a **common ground (`GND`)** between ESP32 GND and the 5V relay control GND so active-LOW logic (`IN = LOW` ON, `IN = HIGH` OFF) triggers reliably without brownouts.
+   - `LED 1..3` (`GPIO 17, 18, 19`) are driven directly as 3.3V digital active-HIGH outputs (with appropriate series current-limiting resistors).
 3. **Avoiding ESP32 Boot Strapping Pins**:
    - The Slide 9 pinout deliberately avoids ESP32 boot-strapping pins (`GPIO 0`, `GPIO 2`, `GPIO 5`, `GPIO 12`, `GPIO 15`).
    - Instead, `PIR` uses `13, 27, 14`, `Fans` use `25, 26, 33`, and `Lights` use `17, 18, 19`, preventing flash-voltage or bootloader hangs on reset.

@@ -857,7 +857,7 @@ export const Sensors: React.FC = () => {
                   {/* Actuator Statuses Linked to Row */}
                   <div className="pt-3 border-t border-line space-y-2">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-                      Linked Relay Actuators
+                      Linked Row Actuators
                     </p>
 
                     <div className="grid grid-cols-2 gap-2 text-xs">
@@ -873,11 +873,11 @@ export const Sensors: React.FC = () => {
                             rowData?.fan ? 'text-success' : 'text-muted'
                           )}
                         >
-                          {rowData?.fan ? 'ON (75W)' : 'OFF'}
+                          {rowData?.fan ? `ON (${Math.round(settings?.[`fan${r}_w` as 'fan1_w' | 'fan2_w' | 'fan3_w'] ?? 75)}W)` : 'OFF'}
                         </span>
                       </div>
 
-                      {/* Light Relay */}
+                      {/* Light Output */}
                       <div className="flex items-center justify-between p-2 rounded-lg bg-surface/60 border border-line">
                         <div className="flex items-center gap-1.5">
                           <Lightbulb className={cn('h-3.5 w-3.5', rowData?.light ? 'text-warning' : 'text-muted')} />
@@ -889,7 +889,7 @@ export const Sensors: React.FC = () => {
                             rowData?.light ? 'text-success' : 'text-muted'
                           )}
                         >
-                          {rowData?.light ? 'ON (18W)' : 'OFF'}
+                          {rowData?.light ? `ON (${Math.round(settings?.[`light${r}_w` as 'light1_w' | 'light2_w' | 'light3_w'] ?? 18)}W)` : 'OFF'}
                         </span>
                       </div>
                     </div>

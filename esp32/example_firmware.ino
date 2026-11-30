@@ -7,6 +7,16 @@
  *   - "ArduinoJson" by Benoit Blanchon, version 7.x
  * Board: "ESP32 Dev Module" (supports both Arduino-ESP32 Core 2.x and 3.x)
  *
+ * Physical Hardware (Kishkinda University Bench Setup):
+ *   - Controller : ESP32 DevKit V1 (38-pin ESP-WROOM-32, USB powered/programmed)
+ *   - Motion     : 3 x HC-SR501 PIR sensors (GPIO 13, 27, 14)
+ *   - Climate    : 1 x DHT22 sensor (GPIO 4)
+ *   - Daylight   : 1 x LDR + 10 kOhm voltage divider (GPIO 34, input-only ADC1_CH6)
+ *   - Fan Relays : 1 x HW-316 4-channel 5V relay module (IN1=25, IN2=26, IN3=33; IN4 spare)
+ *                  External 12V DC fan supply wired ONLY across relay COM/NO contacts;
+ *                  NEVER connect 12V to any ESP32 GPIO. Share common GND between ESP32 & 5V relay supply.
+ *   - Lights     : 3 x LED indicators / outputs (GPIO 17, 18, 19)
+ *
  * Behaviour (Slide 9 / Slide 12 Hardware Specification):
  *   - All six outputs pre-driven OFF before pinMode(OUTPUT) to avoid boot chatter
  *   - Mandatory 60 s PIR warm-up period with all outputs OFF (latched once at boot)
@@ -48,10 +58,11 @@ const bool     LIGHT_ACTIVE_LOW = false; // GPIO LEDs are active-HIGH; set true 
 
 // ---------- Approved Slide 9 GPIO Pinout (no boot-strapping pins used) ----------
 const uint8_t PIR_PINS[3] = {13, 27, 14};   // Front (Row 1), Middle (Row 2), Rear (Row 3)
-const uint8_t FAN_PINS[3] = {25, 26, 33};   // Relay IN1..IN3
-const uint8_t LED_PINS[3] = {17, 18, 19};   // Light / LED 1..3
+const uint8_t FAN_PINS[3] = {25, 26, 33};   // HW-316 Relay IN1..IN3 (IN4 left spare/unused)
+const uint8_t LED_PINS[3] = {17, 18, 19};   // LED 1..3 outputs (digital active-HIGH)
 const uint8_t DHT_PIN     = 4;
-const uint8_t LDR_PIN     = 34;             // ADC1_CH6 (input-only, safe with Wi-Fi active)
+const uint8_t LDR_PIN     = 34;             // ADC1_CH6 (input-only pin; never configure as OUTPUT)
+static_assert(LDR_PIN == 34, "GPIO 34 is input-only ADC1 and reserved exclusively for analog LDR input");
 
 // ---------- Default thresholds and timing ----------
 const unsigned long PIR_WARMUP_MS         = 60000UL;
@@ -91,7 +102,8 @@ struct SharedState {
   // Written by control loop (reported to backend /telemetry)
   float temperature         = NAN;
   float humidity            = NAN;
-  int   ldr                 = 4095;   // Start bright until first real ADC sample
+  int   ldr                 = -1;     // -1 until first valid 0..4095 sample (reported as null)
+  bool  ldrValid            = false;
   bool  pir[3]              = {false, false, false};
   bool  fan[3]              = {false, false, false};
   bool  light[3]            = {false, false, false};
@@ -118,6 +130,7 @@ float         temperature      = NAN;
 bool          tempValid        = false;
 uint8_t       dhtFailCount     = 0;
 int           ldrValue         = 4095;
+bool          ldrValid         = false;
 
 // ---------- Hardware Watchdog Helper (Arduino-ESP32 Core 2.x & 3.x safe) ----------
 void initWatchdog() {
@@ -304,7 +317,8 @@ void postTelemetry() {
   else                           doc["temperature"] = roundf(shared.temperature * 10.0f) / 10.0f;
   if (isnan(shared.humidity))    doc["humidity"] = nullptr;
   else                           doc["humidity"] = roundf(shared.humidity * 10.0f) / 10.0f;
-  doc["ldr"]         = shared.ldr;
+  if (!shared.ldrValid || shared.ldr < 0 || shared.ldr > 4095) doc["ldr"] = nullptr;
+  else                                                        doc["ldr"] = shared.ldr;
   doc["warmup_done"] = shared.warmupDone;
   doc["fw_version"]  = FW_VERSION;
   doc["wifi_rssi"]   = WiFi.RSSI();
@@ -493,13 +507,19 @@ void loop() {
     }
   }
 
-  // 2. Sample LDR every 100 ms (average of 8 samples for ADC noise rejection)
+  // 2. Sample LDR every 100 ms (average of 8 samples; validate 12-bit bounds 0..4095)
   if (!ldrInitialized || (now - lastLdr >= LDR_INTERVAL_MS)) {
     ldrInitialized = true;
     lastLdr = now;
     long sum = 0;
     for (uint8_t k = 0; k < 8; k++) sum += analogRead(LDR_PIN);
-    ldrValue = constrain((int)(sum / 8), 0, 4095);
+    int rawAvg = (int)(sum / 8);
+    if (rawAvg >= 0 && rawAvg <= 4095) {
+      ldrValue = rawAvg;
+      ldrValid = true;
+    } else {
+      ldrValid = false;
+    }
   }
 
   // 3. Snapshot commands, overrides, and thresholds safely under mutex
@@ -533,7 +553,8 @@ void loop() {
     if (now - bootTime < PIR_WARMUP_MS) {
       allOutputsOff();
       if (xSemaphoreTake(stateMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
-        shared.ldr = ldrValue;
+        shared.ldr        = ldrValid ? ldrValue : -1;
+        shared.ldrValid   = ldrValid;
         shared.warmupDone = false;
         for (uint8_t i = 0; i < 3; i++) {
           shared.pir[i] = false;
@@ -572,7 +593,7 @@ void loop() {
       fanOut[i]   = mFan[i];
       lightOut[i] = mLight[i];
     } else {
-      bool isDark    = cfgLdrDarkAbove ? (ldrValue > cfgLdrThreshold) : (ldrValue < cfgLdrThreshold);
+      bool isDark    = ldrValid && (cfgLdrDarkAbove ? (ldrValue > cfgLdrThreshold) : (ldrValue < cfgLdrThreshold));
       bool autoFan   = confirmed[i] && tempValid && (temperature >= cfgFanTempMinC);
       bool autoLight = confirmed[i] && isDark;
 
@@ -586,7 +607,8 @@ void loop() {
 
   // 6. Publish latest readings & physical actuator states for telemetry
   if (xSemaphoreTake(stateMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
-    shared.ldr        = ldrValue;
+    shared.ldr        = ldrValid ? ldrValue : -1;
+    shared.ldrValid   = ldrValid;
     shared.warmupDone = true;
     for (uint8_t i = 0; i < 3; i++) {
       shared.pir[i]   = pirNow[i];

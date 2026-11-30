@@ -47,27 +47,24 @@ Classroom energy consumption constitutes up to 35% of an educational institution
 The hardware tier connects sensors and actuators directly to the ESP32 microcontroller using strictly frozen, non-conflicting GPIO pins:
 
 ```
-                          +-----------------------------+
-                          |  External 5V 2A DC Supply   |
-                          +--------------+--------------+
-                                         |
-                       +-----------------+-----------------+
-                       |                                   |
-                       v                                   v
-             +-------------------+               +-------------------+
-             |  ESP32-WROOM-32   |               | 6-Channel Relay   |
-             |  Microcontroller  |               | Board (Optocoupler|
-             +---------+---------+               | Isolated, 5V Coil)|
-                       |                         +---------+---------+
-         +-------------+-------------+                     |
-         |             |             |                     v
-         v             v             v           +-------------------+
-    +---------+   +---------+   +---------+      | 3x Ceiling Fans   |
-    | 3x PIR  |   |  DHT22  |   |   LDR   |      | (75 W each)       |
-    | Sensors |   | Climate |   | Photo-  |      +-------------------+
-    | (Rows   |   | (Temp & |   | resistor|      | 3x Ceiling Lights |
-    | 1,2,3)  |   | Humid.) |   | (ADC1)  |      | (18 W each)       |
-    +---------+   +---------+   +---------+      +-------------------+
+                          +-----------------------------+       +---------------------------+
+                          |    5V Relay / USB Power     |       |   External 12V DC Supply  |
+                          +--------------+--------------+       +-------------+-------------+
+                                         |                                    | (COM/NO only)
+                       +-----------------+-----------------+                  v
+                       v                                   v        +-------------------+
+             +-------------------+               +------------------+ 3x 12V DC Fans    |
+             | ESP32 DevKit V1   |  25, 26, 33   | HW-316 4-Ch      | (IN1..IN3; IN4     |
+             | (ESP-WROOM-32)    +-------------->| 5V Relay Module  |  kept spare)      |
+             +---------+---------+               +------------------+-------------------+
+                       |  17, 18, 19 (Active HIGH LEDs) ------------->  3x LED Outputs
+         +-------------+-------------+
+         |             |             |
+         v             v             v
+    +---------+   +---------+   +---------+
+    | 3x PIR  |   |  DHT22  |   |   LDR   |
+    | 13,27,14|   | GPIO 4  |   | GPIO 34 |
+    +---------+   +---------+   +---------+
 ```
 
 ### 2.2 Frozen Hardware Pinout Allocations
@@ -89,7 +86,7 @@ All 11 GPIO allocations are invariant across the platform:
 
 ### 2.3 Critical Electrical Engineering Design Decisions
 1. **ADC1 vs ADC2 Selection**: The LDR photoresistor is connected to `GPIO 34`, which is routed to **ADC1** (`ADC1_CH6`). The ESP32's ADC2 channels conflict directly with the Wi-Fi radio subsystem. Using ADC1 guarantees uninterrupted analog sampling while transmitting HTTP POST packets.
-2. **Optocoupler Isolation & Coil Powering**: Multi-channel relay modules require 70–90 mA per energized coil. The ESP32's internal 3.3V low-dropout regulator cannot safely source full relay coil current. The circuit uses an external 5V 2A power supply connected to `JD-VCC`, with the ESP32 providing only logic-level 3.3V signals (`RELAY_ACTIVE_LOW = true`) to the optocoupler LEDs.
+2. **HW-316 Relay Powering, 12V Isolation & LEDs**: The 3 × 12V DC cooling fans are switched independently across `IN1` (`GPIO 25`), `IN2` (`GPIO 26`), and `IN3` (`GPIO 33`) of an active-LOW HW-316 4-channel 5V relay module (`IN4` left spare). The external 12V DC fan supply connects **strictly** to the relay `COM`/`NO` dry contacts and is completely isolated from ESP32 GPIOs. The 5V relay supply shares a common ground with the ESP32 (`USB` powered), while `LED 1` (`GPIO 17`), `LED 2` (`GPIO 18`), and `LED 3` (`GPIO 19`) are active-HIGH digital outputs.
 3. **Avoiding ESP32 Boot Strapping Pins**: The Slide 9 pinout deliberately excludes ESP32 boot-strapping pins (`GPIO 0`, `GPIO 2`, `GPIO 5`, `GPIO 12`, `GPIO 15`), preventing bootloader flash-voltage conflicts during power-on reset. Safe OFF output levels are driven prior to `pinMode(..., OUTPUT)`.
 4. **LDR Voltage Divider Calculation**: The LDR is placed in series with a 10 kΩ pull-down resistor to ground. Under daylight conditions (>500 lux), LDR resistance drops below 5 kΩ, yielding $V_{\text{out}} \approx 2.2\,\text{V}$ (approx. 2700 ADC counts). Under darkened conditions (<50 lux), LDR resistance rises to 50 kΩ, dropping $V_{\text{out}} \approx 0.55\,\text{V}$ (approx. 680 ADC counts).
 

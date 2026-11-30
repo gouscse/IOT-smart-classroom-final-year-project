@@ -111,15 +111,19 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile, className }) =>
               status={
                 isBackendUnreachable
                   ? 'offline'
-                  : dashboardData?.connection?.esp32 === 'connected' ||
-                    dashboardData?.connection?.esp32_details?.state === 'connected'
+                  : dashboardData?.connection?.esp32_details?.state === 'connected' ||
+                    (dataSource === 'hardware' && dashboardData?.connection?.esp32 === 'connected')
                   ? 'live'
+                  : dataSource === 'simulation'
+                  ? dashboardData?.connection?.esp32 === 'disconnected'
+                    ? 'offline'
+                    : 'simulation'
                   : 'offline'
               }
               pulse={
                 !isBackendUnreachable &&
-                (dashboardData?.connection?.esp32 === 'connected' ||
-                  dashboardData?.connection?.esp32_details?.state === 'connected')
+                (dashboardData?.connection?.esp32_details?.state === 'connected' ||
+                  (dataSource === 'hardware' && dashboardData?.connection?.esp32 === 'connected'))
               }
               size="sm"
             />
@@ -129,16 +133,23 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile, className }) =>
             className={cn(
               'text-[11px] font-semibold num truncate max-w-[100px]',
               !isBackendUnreachable &&
-                (dashboardData?.connection?.esp32 === 'connected' ||
-                  dashboardData?.connection?.esp32_details?.state === 'connected')
+                (dashboardData?.connection?.esp32_details?.state === 'connected' ||
+                  (dataSource === 'hardware' && dashboardData?.connection?.esp32 === 'connected'))
                 ? 'text-success'
+                : dataSource === 'simulation' && dashboardData?.connection?.esp32 !== 'disconnected'
+                ? 'text-primary'
                 : 'text-muted'
             )}
           >
-            {!isBackendUnreachable &&
-            (dashboardData?.connection?.esp32 === 'connected' ||
-              dashboardData?.connection?.esp32_details?.state === 'connected')
+            {isBackendUnreachable
+              ? 'Offline'
+              : dashboardData?.connection?.esp32_details?.state === 'connected' ||
+                (dataSource === 'hardware' && dashboardData?.connection?.esp32 === 'connected')
               ? 'Connected'
+              : dataSource === 'simulation'
+              ? dashboardData?.connection?.esp32 === 'disconnected'
+                ? 'Disconnected'
+                : 'Simulated'
               : 'Searching'}
           </span>
         </div>

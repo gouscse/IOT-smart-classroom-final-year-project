@@ -116,20 +116,20 @@ export const EnergyAnalytics: React.FC = () => {
     const total = fan + light;
     if (total === 0) {
       return [
-        { name: 'Fans (75W relays)', value: 0.001, display: '0.000', color: SPLIT_COLORS.fan },
-        { name: 'Lights (18W relays)', value: 0.001, display: '0.000', color: SPLIT_COLORS.light },
+        { name: 'Fans (12V relays)', value: 0.001, display: '0.000', color: SPLIT_COLORS.fan },
+        { name: 'Lights (LED outputs)', value: 0.001, display: '0.000', color: SPLIT_COLORS.light },
       ];
     }
     return [
       {
-        name: 'Fans (75W relays)',
+        name: 'Fans (12V relays)',
         value: fan,
         display: fan.toFixed(3),
         percent: ((fan / total) * 100).toFixed(0),
         color: SPLIT_COLORS.fan,
       },
       {
-        name: 'Lights (18W relays)',
+        name: 'Lights (LED outputs)',
         value: light,
         display: light.toFixed(3),
         percent: ((light / total) * 100).toFixed(0),
@@ -838,7 +838,18 @@ export const EnergyAnalytics: React.FC = () => {
                 </h4>
                 <div className="font-mono text-xs p-2.5 rounded-lg bg-surface border border-line text-content space-y-1">
                   <p>Estimated Cost (₹) = Today kWh × Tariff (₹/kWh)</p>
-                  <p>Baseline Power = Total Load = 279 W (all 6 devices ON)</p>
+                  <p>
+                    Baseline Power = Total Load ={' '}
+                    {Math.round(
+                      (settings?.fan1_w ?? 75) +
+                        (settings?.fan2_w ?? 75) +
+                        (settings?.fan3_w ?? 75) +
+                        (settings?.light1_w ?? 18) +
+                        (settings?.light2_w ?? 18) +
+                        (settings?.light3_w ?? 18)
+                    )}{' '}
+                    W (all 6 devices ON)
+                  </p>
                   <p>Saved Energy (kWh) = max(0, Baseline kWh - Actual kWh)</p>
                 </div>
                 <p className="text-xs text-muted">
@@ -875,7 +886,17 @@ export const EnergyAnalytics: React.FC = () => {
 
                 <div className="p-2.5 rounded-lg bg-card border border-line">
                   <span className="text-muted block text-[11px]">Total Connected Load:</span>
-                  <span className="font-bold num text-content text-sm">279 W (100% capacity)</span>
+                  <span className="font-bold num text-content text-sm">
+                    {Math.round(
+                      (settings?.fan1_w ?? 75) +
+                        (settings?.fan2_w ?? 75) +
+                        (settings?.fan3_w ?? 75) +
+                        (settings?.light1_w ?? 18) +
+                        (settings?.light2_w ?? 18) +
+                        (settings?.light3_w ?? 18)
+                    )}{' '}
+                    W (100% capacity)
+                  </span>
                 </div>
               </div>
 

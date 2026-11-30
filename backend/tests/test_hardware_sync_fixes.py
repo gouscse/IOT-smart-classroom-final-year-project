@@ -17,6 +17,7 @@ from app.models.entities import (
     RowActivity,
     SensorReading,
     SettingsRow,
+    StateEvent,
     utc_now,
 )
 from app.services.control_engine import evaluate_single_row
@@ -492,3 +493,74 @@ def test_energy_tracker_ignores_out_of_order_and_duplicate_ticks():
     finally:
         energy_tracker.reset_state()
         db.close()
+
+
+def test_v1_duplicate_telemetry_does_not_create_duplicate_events(client: TestClient):
+    """Repeated identical v1 telemetry packets must not emit duplicate StateEvents."""
+    client.put("/api/settings", json={"data_source": "hardware", "mode": "automatic"})
+    payload = {
+        "mode": "auto",
+        "temperature": 25.0,
+        "humidity": 55.0,
+        "ldr": 1500,
+        "warmup_done": True,
+        "pir": [True, False, False],
+        "fans": [True, False, False],
+        "lights": [True, False, False],
+    }
+    res1 = client.post("/api/v1/devices/classroom-esp32-01/telemetry", json=payload)
+    assert res1.status_code == 200
+
+    db = SessionLocal()
+    try:
+        state_count_1 = db.query(StateEvent).count()
+    finally:
+        db.close()
+
+    res2 = client.post("/api/v1/devices/classroom-esp32-01/telemetry", json=payload)
+    assert res2.status_code == 200
+
+    db = SessionLocal()
+    try:
+        assert db.query(StateEvent).count() == state_count_1
+    finally:
+        db.close()
+
+
+def test_missing_or_disconnected_ldr_safe_default(client: TestClient):
+    """Absent/null LDR (e.g. disconnected sensor) must not fabricate 0 or force lights ON."""
+    client.put("/api/settings", json={"data_source": "hardware", "mode": "automatic"})
+    res = client.post("/api/v1/devices/classroom-esp32-01/telemetry", json={
+        "mode": "auto",
+        "temperature": 25.0,
+        "humidity": 55.0,
+        "ldr": None,
+        "warmup_done": True,
+        "pir": [True, False, False],
+        "fans": [True, False, False],
+        "lights": [False, False, False],
+    })
+    assert res.status_code == 200
+    latest = client.get("/api/sensors/latest").json()
+    assert latest["ldr"] is None
+    dash = client.get("/api/dashboard").json()
+    assert dash["ldr"]["classification"] == "unknown"
+    assert dash["per_row"]["row1"]["fan"] is True
+    assert dash["per_row"]["row1"]["light"] is False
+
+
+def test_all_six_actuators_independent_control(client: TestClient):
+    """Each of fan1..3 and light1..3 toggles independently without changing sibling channels."""
+    client.put("/api/settings", json={"mode": "manual", "data_source": "simulation"})
+    for target_id in ("fan1", "fan2", "fan3", "light1", "light2", "light3"):
+        on_res = client.post(f"/api/devices/{target_id}/command", json={"state": True})
+        assert on_res.status_code == 200
+        assert on_res.json()["confirmed"] is True
+
+        devs = {d["device_id"]: d for d in client.get("/api/devices").json()}
+        for check_id, dev in devs.items():
+            assert dev["state"] is (check_id == target_id)
+
+        off_res = client.post(f"/api/devices/{target_id}/command", json={"state": False})
+        assert off_res.status_code == 200
+        assert off_res.json()["confirmed"] is True
