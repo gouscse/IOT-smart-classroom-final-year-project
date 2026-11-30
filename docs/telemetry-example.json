@@ -1,0 +1,22 @@
+{
+  "classroom": "Smart Classroom",
+  "temperature": 27.4,
+  "humidity": 62.5,
+  "ldr": 2450,
+  "row1": {
+    "pir": 1,
+    "fan": 1,
+    "light": 1
+  },
+  "row2": {
+    "pir": 0,
+    "fan": 0,
+    "light": 0
+  },
+  "row3": {
+    "pir": 0,
+    "fan": 0,
+    "light": 0
+  }
+}
+

@@ -1,0 +1,173 @@
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── CSS Design-system variables (PROJECT_CONTEXT palette) ── */
+:root {
+  --background: #F6F8FB;
+  --card:       #FFFFFF;
+  --border:     #E3E8EF;
+  --text:       #111827;
+  --muted:      #6B7280;
+  --primary:    #2563EB;
+  --accent:     #0EA5A4;
+  --success:    #16A34A;
+  --warning:    #D97706;
+  --error:      #DC2626;
+  --chart-1:    #2563EB;
+  --chart-2:    #0EA5A4;
+  --navy:       #0B1F3A;
+
+  --radius-card: 12px;
+  --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.07), 0 1px 2px -1px rgb(0 0 0 / 0.05);
+  --transition: 150ms ease;
+}
+
+.dark {
+  --background: #0B1220;
+  --card:       #111A2B;
+  --border:     #1F2A3D;
+  --text:       #E5E7EB;
+  --muted:      #94A3B8;
+  --primary:    #2563EB;
+  --accent:     #0EA5A4;
+  --success:    #16A34A;
+  --warning:    #D97706;
+  --error:      #DC2626;
+  --chart-1:    #2563EB;
+  --chart-2:    #0EA5A4;
+  --navy:       #0B1F3A;
+}
+
+/* ── Base resets ──────────────────────────────────────────── */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: 'Inter', sans-serif;
+}
+
+body {
+  margin: 0;
+  background-color: var(--background);
+  color: var(--text);
+  transition: background-color var(--transition), color var(--transition), border-color var(--transition);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Tabular numerals for all metrics / numbers */
+.num,
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Visible focus ring */
+*:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.focus-ring:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/* Prefers-reduced-motion support */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ── Classroom Map SVG Animations ─────────────────────────────────────────── */
+@keyframes fan-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.fan-spinning {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fan-rotate 1.2s linear infinite;
+}
+
+@keyframes pir-wave-expand {
+  0% {
+    r: 6;
+    opacity: 0.8;
+  }
+  70% {
+    r: 22;
+    opacity: 0.15;
+  }
+  100% {
+    r: 28;
+    opacity: 0;
+  }
+}
+
+.pir-wave {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pir-wave-expand 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.pir-sensor-group {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.light-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fan-spinning,
+  .pir-wave,
+  .light-glow {
+    animation: none !important;
+  }
+}
+
